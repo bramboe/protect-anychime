@@ -5,6 +5,7 @@ import re
 import secrets
 import threading
 import time
+import products
 import speakers
 import connection
 from pathlib import Path
@@ -149,6 +150,34 @@ class NativeWorker:
             return self.registry.sync(self.registry.selected_entities(),rows,user_change=False)
         finally:
             self.selection_lock.release()
+
+    def refresh_inventory(self, inventory):
+        """Follow renamed members, then refresh chime metadata from one full HA inventory.
+
+        `inventory` comes from speakers.discover(include_excluded=True). A paired member
+        that is no longer offered (an Apple TV, for example) keeps its real availability,
+        exactly as the speaker list shows it. Returns (rows, selected) for the speaker list.
+        """
+        if self.registry is None:
+            return speakers.selection_inventory(inventory,[],[])
+        renamed=[]
+        if self.selection_lock.acquire(blocking=False):
+            try:
+                renamed=self.registry.follow_renames(inventory)
+            finally:
+                self.selection_lock.release()
+        for old,new in renamed:
+            device=next((r.get('ha_device_id') for r in inventory if r.get('entity_id')==new),'')
+            try:products.rename_link(old,new,device)
+            except (OSError,ValueError):pass
+            print(f'Speaker renamed in Home Assistant: {old} is now {new}. Its chime keeps its identity.',flush=True)
+        if renamed:
+            try:speakers.save(self.registry.selected_entities(),path=self.registry.directory/'speakers.json')
+            except OSError:pass
+        rows,selected=speakers.selection_inventory(inventory,self.registry.selected_entities(),self.registry.snapshot())
+        self.refresh_groups(rows)
+        if renamed:self.refresh_players()
+        return rows,selected
 
     @staticmethod
     def _update_player(node,entry):
@@ -402,7 +431,7 @@ class NativeWorker:
                 if time.monotonic() - last_metadata >= 30:
                     last_metadata = time.monotonic()
                     try:
-                        self.refresh_groups(await asyncio.to_thread(speakers.discover))
+                        self.refresh_inventory(await asyncio.to_thread(speakers.discover,include_excluded=True))
                     except Exception:
                         print('Speaker metadata refresh unavailable; keeping saved chime sets.',flush=True)
                 await self._reconcile(data_dir)

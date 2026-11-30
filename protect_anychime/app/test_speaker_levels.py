@@ -134,6 +134,7 @@ class SettingsRouteTests(unittest.TestCase):
         handler.rfile = io.BytesIO(raw); handler.respond = Mock()
         rows = [{'entity_id': e, 'name': e, 'ha_device_id': str(i) * 32} for i, e in enumerate(members, 1)]
         registry = Mock(); registry.snapshot.return_value = [{'key': 'primary', 'active': True, 'members': members}]
+        registry.selected_entities.return_value = list(members)
         with tempfile.TemporaryDirectory() as directory, \
                 patch.object(server, 'MANUAL_TIMING', ManualTiming(directory)), \
                 patch.object(server, 'SPEAKER_LEVELS', SpeakerLevels(directory)), \

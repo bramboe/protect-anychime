@@ -117,12 +117,13 @@ def selection_inventory(inventory, selected, entries=()):
     rows=[row for row in inventory if not row.get('excluded')]
     lookup={row['entity_id']:row for row in rows}
     original={row['entity_id']:row for row in inventory}
-    saved={member:entry for entry in entries if entry['active'] for member in entry.get('members',[entry['entity_id']])}
+    saved={member:entry for entry in entries if entry['active'] for member in (entry.get('members') or [entry.get('entity_id')])}
     for entity in selected:
         if entity not in lookup:
             entry=saved.get(entity,{})
             row={**original.get(entity,{}),'entity_id':entity,'name':original.get(entity,{}).get('name',entity),
                  'available':False,'supported':False,'group':entry.get('members',[])}
+            if not row.get('ha_device_id'):row['ha_device_id']=entry.get('member_device_ids',{}).get(entity,'')
             if row.get('exclusion_reason')==APPLE_HOME_REASON:
                 # Paired by an older version: keep it ringing until the user removes it.
                 row.update(available=original[entity].get('available',False),unsupported_reason=APPLE_HOME_REASON)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.11
+
+- Follow speakers whose entity ID was renamed in Home Assistant. Before, the chime kept the old ID, showed it as an offline member and stopped ringing on that speaker, while the same speaker appeared again under **Available speakers**. Now the chime swaps in the new ID itself and keeps its identity, Protect pairing, ringtones, volume, delay and chosen product image. It only does so when the old ID is gone from HA and that HA device has exactly one media player of the same integration, which is in no other chime; anything less certain stays for you to fix.
+- Fix the 30-second background refresh treating a paired Apple TV or HomePod as missing. A chime with only an Apple TV or HomePod in it could drop its Protect connection until the speaker list was opened again.
+- A missing member keeps its saved HA device, so its volume and delay still show in **Speaker settings**.
+
 ## 0.5.10
 
 - Stop offering Apple TV and HomePod as chime speakers. They show doorbell rings themselves when the doorbell is in Apple Home: Apple TV shows the camera in a corner of the screen, HomePod plays the doorbell sound. A chime sent from Home Assistant would play over AirPlay and interrupt what is playing. Matched on the device's manufacturer and model, never on its name.

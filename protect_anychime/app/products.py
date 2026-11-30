@@ -67,6 +67,19 @@ def save_link(entity, product, inventory, rows):
         links=read_links()
         if product is None:links.pop(entity,None)
         else:links[entity]={'source':source['device_id'],'product':product}
+        _write(links)
+
+def rename_link(old, new, device_id):
+    """Keep a chosen product image when HA renames the speaker's entity ID."""
+    with LOCK:
+        links=read_links();link=links.get(old)
+        if not isinstance(link,dict) or new in links or link.get('source')!=device_id:return False
+        links[new]=links.pop(old)
+        _write(links)
+        return True
+
+def _write(links):
+    with LOCK:
         LINKS_PATH.parent.mkdir(parents=True,exist_ok=True)
         fd,name=tempfile.mkstemp(prefix='product-links-',dir=LINKS_PATH.parent)
         try:

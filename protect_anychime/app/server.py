@@ -25,7 +25,7 @@ from manual_timing import ManualTiming, SpeakerLevels
 
 ROOT = Path(__file__).resolve().parent
 NATIVE = NativeWorker()
-VERSION = "0.5.10"
+VERSION = "0.5.11"
 DEFAULT_PORT = 48200
 SELECTION_LOCK = NATIVE.selection_lock
 DATA_ROOT = Path(os.environ.get("ANYCHIME_DATA_DIR", "/data"))
@@ -226,9 +226,10 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/speakers":
             try:
                 inventory = speakers.discover(include_excluded=True)
-                eligible,selected=speakers.selection_inventory(inventory,load_options()["speaker_entities"],
-                    NATIVE.registry.snapshot() if NATIVE.registry is not None else [])
-                NATIVE.refresh_groups(eligible)
+                if NATIVE.registry is not None:
+                    eligible,selected=NATIVE.refresh_inventory(inventory)
+                else:
+                    eligible,selected=speakers.selection_inventory(inventory,load_options()["speaker_entities"],[])
                 return self.respond(200,{"speakers":eligible,"selected":selected,
                     "chimes":NATIVE.registry.snapshot() if NATIVE.registry else [],
                     "membership_migration":NATIVE.registry.migration.status(NATIVE.registry.snapshot()) if NATIVE.registry else {}})
@@ -258,7 +259,9 @@ class Handler(BaseHTTPRequestHandler):
                 with SELECTION_LOCK:
                     entry=next((e for e in NATIVE.registry.snapshot() if e['key']==body.get('key') and e['active']),None) if NATIVE.registry else None
                     if not entry or entry.get("migration_hold") or entry.get("removal_pending"):raise ValueError('Finish chime setup first.')
-                    rows=speakers.discover();description=MANUAL_TIMING.describe(entry,rows)
+                    rows,_=speakers.selection_inventory(speakers.discover(include_excluded=True),
+                        NATIVE.registry.selected_entities(),NATIVE.registry.snapshot())
+                    description=MANUAL_TIMING.describe(entry,rows)
                     devices={m['device_id'] for m in description['members']}
                     delays=body.get('delays');levels=body.get('levels')
                     if delays is None and levels is None:raise ValueError('Nothing to save.')

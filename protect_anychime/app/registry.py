@@ -161,6 +161,40 @@ class ChimeRegistry:
                 return self.snapshot()
             return self._atomic(update)
 
+    def follow_renames(self,inventory):
+        """Follow a member whose entity ID was renamed in Home Assistant.
+
+        A rename keeps the HA device. A member is replaced only when its entity ID
+        is gone from HA and its saved device now has exactly one media player of the
+        same integration, which is offered and in no chime. Anything less certain is
+        left to the user. The chime keeps its key, identity, adoption, doorbell
+        pairing and ringtones. Returns [(old, new), ...].
+        """
+        known={r.get('entity_id') for r in inventory if isinstance(r,dict)}
+        if not known:return []
+        with self.lock:
+            if self.migration.status(self.entries)['required']:return []
+            renames=[]
+            def update():
+                claimed={m for e in self.entries for m in e.get('members',[])}
+                for entry in self.entries:
+                    if not entry['active'] or entry.get('migration_hold') or entry.get('removal_pending'):continue
+                    devices=dict(entry.get('member_device_ids') or {});platforms=dict(entry.get('member_platforms') or {})
+                    for index,old in enumerate(list(entry['members'])):
+                        device=devices.get(old,'');platform=platforms.get(old,'')
+                        if old in known or not platform or not re.fullmatch(r'[a-f0-9]{32}',str(device)):continue
+                        same=[r for r in inventory if isinstance(r,dict) and r.get('ha_device_id')==device and r.get('integration')==platform]
+                        if len(same)!=1 or same[0].get('excluded'):continue
+                        new=same[0].get('entity_id')
+                        if new in claimed or not isinstance(new,str) or not re.fullmatch(r'media_player\.[a-z0-9_]+',new):continue
+                        entry['members'][index]=new;claimed.add(new)
+                        devices[new]=devices.pop(old);platforms[new]=platforms.pop(old)
+                        entry.update(member_device_ids=devices,member_platforms=platforms,entity_id=entry['members'][0])
+                        entry['playback_entity']=entry['entity_id']
+                        renames.append((old,new))
+                return list(renames)
+            return self._atomic(update)
+
     def plan(self,entities,rows=None):
         clone=object.__new__(ChimeRegistry)
         clone.directory=self.directory;clone.path=self.path;clone.lock=threading.RLock()
