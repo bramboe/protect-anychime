@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.12
+
+- Share UDP discovery port 10001 with other apps on the same host that emulate UniFi devices, such as Keystone. AnyChime no longer blocks them from starting, and they no longer block AnyChime, as long as they also open the port as shared.
+
 ## 0.5.11
 
 - Follow speakers whose entity ID was renamed in Home Assistant. Before, the chime kept the old ID, showed it as an offline member and stopped ringing on that speaker, while the same speaker appeared again under **Available speakers**. Now the chime swaps in the new ID itself and keeps its identity, Protect pairing, ringtones, volume, delay and chosen product image. It only does so when the old ID is gone from HA and that HA device has exactly one media player of the same integration, which is in no other chime; anything less certain stays for you to fix.

@@ -14,6 +14,17 @@ PROBE = b"\x01\x00\x00\x00"
 MAX_PACKET = 2048
 
 
+def shared_listener():
+    """UDP socket for the discovery port that other UniFi emulators on the
+    same host (e.g. Keystone) can also bind, as long as they set the same
+    options. Broadcast and multicast probes reach every bound socket."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if hasattr(socket, "SO_REUSEPORT"):
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+    return sock
+
+
 def mac_bytes(value):
     if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{12}", value.replace(":", "")):
         raise ValueError("Invalid MAC address")
@@ -115,7 +126,7 @@ class PassiveResponder:
         return response
 
     def serve(self, stop_event):
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as transport:
+        with shared_listener() as transport:
             transport.bind(("0.0.0.0", PORT))
             membership = socket.inet_aton(MULTICAST_ADDRESS) + socket.inet_aton(self.lan_ip)
             transport.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
@@ -176,7 +187,7 @@ class MultiResponder:
 
     def serve(self, stop_event):
         import time
-        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as listener:
+        with shared_listener() as listener:
             listener.bind(('0.0.0.0',PORT))
             listener.setsockopt(socket.IPPROTO_IP,socket.IP_ADD_MEMBERSHIP,
                                 socket.inet_aton(MULTICAST_ADDRESS)+socket.inet_aton(self.lan_ip))
